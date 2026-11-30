@@ -13,17 +13,17 @@ html
             try {
                 const raw = localStorage.getItem(SESSION_KEY);
                 if (!raw) {
-                    window.location.replace("login.html");
+                    window.location.replace("index.html");
                     return;
                 }
                 const session = JSON.parse(raw);
                 if (!session || !session.id || !session.license_key) {
                     localStorage.removeItem(SESSION_KEY);
-                    window.location.replace("login.html");
+                    window.location.replace("index.html");
                 }
             } catch (_) {
                 localStorage.removeItem(SESSION_KEY);
-                window.location.replace("login.html");
+                window.location.replace("index.html");
             }
         })();
     </script>
@@ -639,7 +639,7 @@ html
         async function verifyAdminSessionLive() {
             const raw = localStorage.getItem(ADMIN_SESSION_STORAGE_KEY);
             if (!raw) {
-                window.location.replace("login.html");
+                window.location.replace("index.html");
                 return false;
             }
             let session;
@@ -647,18 +647,17 @@ html
                 session = JSON.parse(raw);
             } catch (_) {
                 localStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
-                window.location.replace("login.html");
+                window.location.replace("index.html");
                 return false;
             }
 
-            // Render data awal dari localStorage
-            document.getElementById("admin-owner-name").textContent = session.owner_name || "Admin";
-            document.getElementById("admin-key-preview").textContent = session.license_key || "VERIFIED";
-            if (session.avatar_url) {
-                document.getElementById("admin-avatar-img").src = session.avatar_url;
-            }
+            // ... kode verifikasi Supabase tetap sama ...
 
-            if (!db) return false;
+            if (!data) {
+                localStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
+                window.location.replace("index.html");
+                return false;
+            }
 
             // Pastikan admin_key masih aktif di Supabase
             const { data, error } = await db
@@ -675,7 +674,7 @@ html
 
             if (!data) {
                 localStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
-                window.location.replace("login.html");
+                window.location.replace("index.html");
                 return false;
             }
 
