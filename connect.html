@@ -1,0 +1,769 @@
+html
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SFQ CLIENT CONNECTOR // License &amp; HWID Binding Gateway</title>
+
+    <!-- Google Fonts: Orbitron & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Orbitron:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        cyberBg: '#05050A',
+                        cyberPanel: '#0D0E17',
+                        cyberCyan: '#00F0FF',
+                        cyberPurple: '#8B5CF6',
+                    },
+                    fontFamily: {
+                        orbitron: ['Orbitron', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        };
+    </script>
+
+    <!-- Supabase JS SDK v2 -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-config.js"></script>
+
+    <style>
+        body {
+            background-color: #05050A;
+            background-image:
+                radial-gradient(circle at 20% 20%, rgba(0, 240, 255, 0.08) 0%, transparent 40%),
+                radial-gradient(circle at 80% 80%, rgba(139, 92, 246, 0.09) 0%, transparent 45%);
+        }
+    </style>
+</head>
+<body class="min-h-screen text-slate-200 font-mono p-4 md:p-8 selection:bg-cyberCyan selection:text-black">
+
+    <!-- Pure JSON Mode Container (Jika ?mode=json digunakan) -->
+    <pre id="pure-json-mode-output" class="hidden text-xs text-emerald-300 whitespace-pre-wrap break-words"></pre>
+
+    <!-- Interactive UI Container -->
+    <div id="interactive-ui-wrapper" class="max-w-5xl mx-auto space-y-6">
+        <!-- Header -->
+        <header class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-800">
+            <div>
+                <div class="inline-flex items-center gap-2 text-[11px] text-cyberCyan uppercase tracking-widest mb-1">
+                    <span class="w-2 h-2 rounded-full bg-cyberCyan animate-pulse"></span>
+                    <span>REAL-TIME HWID &amp; LICENSE HANDSHAKE</span>
+                </div>
+                <h1 class="font-orbitron text-2xl md:text-3xl font-extrabold text-white tracking-wider">
+                    CLIENT <span class="text-cyberCyan">CONNECT</span> <span class="text-cyberPurple">GATEWAY</span>
+                </h1>
+            </div>
+            <div class="flex items-center gap-2">
+                <a href="login.html" class="px-3.5 py-2 rounded-xl bg-cyberPanel border border-slate-700 hover:border-cyberCyan text-xs text-slate-300 hover:text-cyberCyan transition">
+                    Admin Panel &rarr;
+                </a>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Left: Form Connector -->
+            <section class="lg:col-span-5 bg-cyberPanel border border-cyberCyan/25 rounded-2xl p-6 space-y-5">
+                <div>
+                    <h2 class="font-orbitron text-sm font-bold text-white uppercase tracking-wider">Authenticate Client</h2>
+                    <p class="text-[11px] text-slate-400 mt-1">
+                        Mendukung parameter URL: <code class="text-cyberCyan">?key=...&amp;hwid=...&amp;mode=json</code>
+                    </p>
+                </div>
+
+                <form id="connect-form" class="space-y-4">
+                    <div>
+                        <label for="client-key-input" class="block text-xs font-semibold uppercase tracking-wider text-slate-300 mb-1.5">
+                            License Key
+                        </label>
+                        <input
+                            id="client-key-input"
+                            type="text"
+                            required
+                            placeholder="SFQ-XXXX-XXXX-XXXX"
+                            class="w-full bg-cyberBg border border-slate-700 focus:border-cyberCyan rounded-xl px-4 py-2.5 text-sm text-white placeholder-slate-600 outline-none uppercase tracking-wider"
+                        />
+                    </div>
+
+                    <div>
+                        <div class="flex items-center justify-between mb-1.5">
+                            <label for="client-hwid-input" class="block text-xs font-semibold uppercase tracking-wider text-slate-300">
+                                Device HWID
+                            </label>
+                            <button
+                                type="button"
+                                id="btn-auto-hwid"
+                                class="text-[11px] text-cyberCyan hover:underline"
+                            >
+                                Auto-Detect Browser Fingerprint HWID
+                            </button>
+                        </div>
+                        <input
+                            id="client-hwid-input"
+                            type="text"
+                            required
+                            placeholder="HWID-DEVICE-FINGERPRINT"
+                            class="w-full bg-cyberBg border border-slate-700 focus:border-cyberCyan rounded-xl px-4 py-2.5 text-xs text-white placeholder-slate-600 outline-none"
+                        />
+                    </div>
+
+                    <button
+                        type="submit"
+                        id="btn-connect"
+                        class="w-full py-3 rounded-xl font-orbitron font-bold text-xs tracking-widest uppercase bg-gradient-to-r from-cyberCyan to-cyberPurple text-black shadow-[0_0_20px_rgba(0,240,255,0.25)] hover:shadow-[0_0_30px_rgba(0,240,255,0.45)] transition disabled:opacity-50"
+                    >
+                        CONNECT &amp; AUTHENTICATE
+                    </button>
+
+                    <button
+                        type="button"
+                        id="btn-disconnect"
+                        class="hidden w-full py-2.5 rounded-xl font-orbitron font-bold text-xs tracking-widest uppercase bg-red-500/15 hover:bg-red-500/25 border border-red-500/50 text-red-300 transition"
+                    >
+                        DISCONNECT SESSION
+                    </button>
+                </form>
+
+                <!-- Heartbeat Status -->
+                <div class="bg-cyberBg border border-slate-800 rounded-xl p-3.5 text-[11px] space-y-1.5">
+                    <div class="flex items-center justify-between">
+                        <span class="text-slate-400">Heartbeat (30s)</span>
+                        <span id="heartbeat-badge" class="text-slate-500 font-semibold">IDLE</span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-slate-400">Detected Public IP</span>
+                        <span id="detected-ip-text" class="text-slate-300">Detecting...</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right: Visual Status Card & Structured JSON Output -->
+            <section class="lg:col-span-7 space-y-6">
+                <!-- Visual Status Card -->
+                <div id="visual-status-card" class="bg-cyberPanel border border-slate-800 rounded-2xl p-6">
+                    <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-800">
+                        <span class="font-orbitron text-xs font-bold uppercase tracking-wider text-slate-300">
+                            Session Telemetry
+                        </span>
+                        <span id="status-code-badge" class="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-700 text-[11px] text-slate-400 font-bold">
+                            STANDBY
+                        </span>
+                    </div>
+
+                    <div id="status-message-banner" class="text-xs text-slate-400 mb-5">
+                        Masukkan License Key &amp; HWID lalu klik "Connect &amp; Authenticate" untuk memvalidasi secara real-time ke Supabase.
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                        <div class="bg-cyberBg border border-slate-800 rounded-xl p-3.5">
+                            <div class="text-[10px] text-slate-500 uppercase">Sisa Waktu Countdown</div>
+                            <div id="card-countdown" class="font-orbitron text-sm font-bold text-cyberCyan mt-1">—</div>
+                        </div>
+                        <div class="bg-cyberBg border border-slate-800 rounded-xl p-3.5">
+                            <div class="text-[10px] text-slate-500 uppercase">Status HWID</div>
+                            <div id="card-hwid-status" class="text-xs font-bold text-white mt-1 truncate">—</div>
+                        </div>
+                        <div class="bg-cyberBg border border-slate-800 rounded-xl p-3.5">
+                            <div class="text-[10px] text-slate-500 uppercase">Waktu Expired</div>
+                            <div id="card-expires-at" class="text-xs font-semibold text-slate-300 mt-1">—</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Structured JSON Output Box -->
+                <div class="bg-cyberPanel border border-slate-800 rounded-2xl overflow-hidden">
+                    <div class="px-5 py-3 bg-cyberBg/80 border-b border-slate-800 flex items-center justify-between">
+                        <span class="text-xs font-bold text-cyberPurple uppercase tracking-wider">JSON API Response</span>
+                        <button
+                            type="button"
+                            id="btn-copy-json"
+                            class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-cyberCyan/20 hover:text-cyberCyan border border-slate-700 text-[11px] text-slate-300 transition"
+                        >
+                            Copy JSON
+                        </button>
+                    </div>
+                    <pre id="json-output-box" class="p-5 text-xs text-emerald-300 overflow-x-auto leading-relaxed">{
+  "success": false,
+  "code": "STANDBY",
+  "message": "Awaiting authentication request.",
+  "hwid": null,
+  "is_lifetime": false,
+  "expires_at": null,
+  "remaining_seconds": 0
+}</pre>
+                </div>
+            </section>
+        </div>
+    </div>
+
+    <script>
+        const keyInput = document.getElementById("client-key-input");
+        const hwidInput = document.getElementById("client-hwid-input");
+        const btnAutoHwid = document.getElementById("btn-auto-hwid");
+        const connectForm = document.getElementById("connect-form");
+        const btnConnect = document.getElementById("btn-connect");
+        const btnDisconnect = document.getElementById("btn-disconnect");
+        const btnCopyJson = document.getElementById("btn-copy-json");
+
+        const statusCodeBadge = document.getElementById("status-code-badge");
+        const statusMessageBanner = document.getElementById("status-message-banner");
+        const cardCountdown = document.getElementById("card-countdown");
+        const cardHwidStatus = document.getElementById("card-hwid-status");
+        const cardExpiresAt = document.getElementById("card-expires-at");
+        const jsonOutputBox = document.getElementById("json-output-box");
+        const heartbeatBadge = document.getElementById("heartbeat-badge");
+        const detectedIpText = document.getElementById("detected-ip-text");
+
+        let activeSession = null; // { license_key, hwid, is_lifetime, expires_at }
+        let heartbeatTimer = null;
+        let countdownTimer = null;
+        let clientPublicIp = null;
+        let lastJsonString = jsonOutputBox.textContent;
+
+        /**
+         * Deteksi IP publik secara nyata (best-effort)
+         */
+        async function detectPublicIP() {
+            try {
+                const controller = new AbortController();
+                const timeout = setTimeout(() => controller.abort(), 3000);
+                const res = await fetch("https://api.ipify.org?format=json", { signal: controller.signal });
+                clearTimeout(timeout);
+                if (res.ok) {
+                    const json = await res.json();
+                    clientPublicIp = json.ip || null;
+                    detectedIpText.textContent = clientPublicIp || "Unavailable";
+                    return clientPublicIp;
+                }
+            } catch (_) {}
+            detectedIpText.textContent = "Unavailable";
+            return null;
+        }
+
+        /**
+         * Menghasilkan Hardware/Browser Fingerprint HWID deterministik dengan SHA-256
+         */
+        async function generateBrowserFingerprintHWID() {
+            const canvas = document.createElement("canvas");
+            const ctx = canvas.getContext("2d");
+            let canvasHash = "";
+            if (ctx) {
+                ctx.textBaseline = "top";
+                ctx.font = "14px 'JetBrains Mono'";
+                ctx.fillStyle = "#00F0FF";
+                ctx.fillText("SFQ-CYBER-HWID-FP-2026", 2, 2);
+                canvasHash = canvas.toDataURL();
+            }
+
+            const rawFingerprint = [
+                navigator.userAgent,
+                navigator.language,
+                navigator.platform,
+                navigator.hardwareConcurrency || "0",
+                navigator.deviceMemory || "0",
+                `${screen.width}x${screen.height}x${screen.colorDepth}`,
+                Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+                canvasHash
+            ].join("||");
+
+            const encoded = new TextEncoder().encode(rawFingerprint);
+            const hashBuffer = await window.crypto.subtle.digest("SHA-256", encoded);
+            const hashArray = Array.from(new Uint8Array(hashBuffer));
+            const hex = hashArray.map((b) => b.toString(16).padStart(2, "0")).join("").toUpperCase();
+            return `HWID-${hex.slice(0, 6)}-${hex.slice(6, 12)}-${hex.slice(12, 18)}`;
+        }
+
+        btnAutoHwid.addEventListener("click", async () => {
+            btnAutoHwid.textContent = "Scanning...";
+            const fp = await generateBrowserFingerprintHWID();
+            hwidInput.value = fp;
+            btnAutoHwid.textContent = "Auto-Detect Browser Fingerprint HWID";
+        });
+
+        /**
+         * Render Output Visual & JSON
+         */
+        function renderAuthResponse(payload, isJsonMode = false) {
+            lastJsonString = JSON.stringify(payload, null, 2);
+            jsonOutputBox.textContent = lastJsonString;
+
+            if (isJsonMode) {
+                document.getElementById("interactive-ui-wrapper").classList.add("hidden");
+                const pre = document.getElementById("pure-json-mode-output");
+                pre.textContent = lastJsonString;
+                pre.classList.remove("hidden");
+                return;
+            }
+
+            statusCodeBadge.textContent = payload.code;
+            statusMessageBanner.textContent = payload.message;
+
+            if (payload.success) {
+                statusCodeBadge.className =
+                    "px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/50 text-[11px] text-emerald-400 font-bold";
+                statusMessageBanner.className = "text-xs text-emerald-300 mb-5";
+                jsonOutputBox.className = "p-5 text-xs text-emerald-300 overflow-x-auto leading-relaxed";
+            } else {
+                statusCodeBadge.className =
+                    "px-2.5 py-1 rounded-lg bg-red-500/15 border border-red-500/50 text-[11px] text-red-400 font-bold";
+                statusMessageBanner.className = "text-xs text-red-300 mb-5";
+                jsonOutputBox.className = "p-5 text-xs text-red-300 overflow-x-auto leading-relaxed";
+            }
+
+            cardHwidStatus.textContent = payload.hwid ? payload.hwid : "UNBOUND";
+            cardExpiresAt.textContent = payload.is_lifetime
+                ? "NEVER (LIFETIME)"
+                : payload.expires_at
+                ? formatDateTime(payload.expires_at)
+                : "—";
+
+            updateCountdownDisplay(payload);
+        }
+
+        function updateCountdownDisplay(payload) {
+            if (!payload || !payload.success) {
+                cardCountdown.textContent = payload && payload.code === "EXPIRED" ? "EXPIRED (0d 0h 0m 0s)" : "—";
+                return;
+            }
+            if (payload.is_lifetime) {
+                cardCountdown.textContent = "LIFETIME ∞";
+                return;
+            }
+            const remaining = calculateRemainingSeconds(payload.expires_at);
+            cardCountdown.textContent = remaining > 0 ? formatDurationSeconds(remaining) : "EXPIRED (0d 0h 0m 0s)";
+        }
+
+        /**
+         * Logika Utama Autentikasi & Binding HWID ke Tabel `licenses` Supabase
+         */
+        async function authenticateClient(licenseKeyRaw, hwidRaw, isJsonMode = false) {
+            const licenseKey = (licenseKeyRaw || "").trim().toUpperCase();
+            const clientHwid = (hwidRaw || "").trim();
+
+            if (!db) {
+                const errPayload = {
+                    success: false,
+                    code: "SUPABASE_NOT_CONFIGURED",
+                    message: "Koneksi Supabase belum dikonfigurasi pada supabase-config.js.",
+                    hwid: clientHwid || null,
+                    is_lifetime: false,
+                    expires_at: null,
+                    remaining_seconds: 0
+                };
+                renderAuthResponse(errPayload, isJsonMode);
+                return errPayload;
+            }
+
+            if (!licenseKey || !clientHwid) {
+                const errPayload = {
+                    success: false,
+                    code: "MISSING_PARAMETERS",
+                    message: "Parameter key dan hwid wajib diisi.",
+                    hwid: clientHwid || null,
+                    is_lifetime: false,
+                    expires_at: null,
+                    remaining_seconds: 0
+                };
+                renderAuthResponse(errPayload, isJsonMode);
+                return errPayload;
+            }
+
+            try {
+                // 1. Cari license_key di Supabase
+                const { data: license, error: fetchErr } = await db
+                    .from("licenses")
+                    .select("*")
+                    .eq("license_key", licenseKey)
+                    .maybeSingle();
+
+                if (fetchErr) {
+                    throw new Error(`Supabase Error [${fetchErr.code}]: ${fetchErr.message}`);
+                }
+
+                if (!license) {
+                    const res = {
+                        success: false,
+                        code: "INVALID_KEY",
+                        message: "License key tidak ditemukan di database.",
+                        hwid: clientHwid,
+                        is_lifetime: false,
+                        expires_at: null,
+                        remaining_seconds: 0
+                    };
+                    renderAuthResponse(res, isJsonMode);
+                    return res;
+                }
+
+                const nowMs = Date.now();
+                const nowIso = new Date(nowMs).toISOString();
+
+                // 2. Cek masa aktif jika sudah diaktivasi dan bukan lifetime
+                if (license.is_lifetime === false && license.expires_at) {
+                    const expiresMs = new Date(license.expires_at).getTime();
+                    if (!Number.isNaN(expiresMs) && nowMs > expiresMs) {
+                        await db
+                            .from("licenses")
+                            .update({ is_online: false })
+                            .eq("id", license.id);
+
+                        const res = {
+                            success: false,
+                            code: "EXPIRED",
+                            message: "Masa aktif license key telah berakhir (EXPIRED).",
+                            hwid: license.hwid || clientHwid,
+                            is_lifetime: false,
+                            expires_at: license.expires_at,
+                            remaining_seconds: 0
+                        };
+                        stopSessionTimers();
+                        renderAuthResponse(res, isJsonMode);
+                        return res;
+                    }
+                }
+
+                // 3. Validasi & Binding HWID
+                const dbHwid = (license.hwid || "").trim();
+                let hwidStatusCode = "HWID_MATCHED";
+
+                if (!dbHwid) {
+                    hwidStatusCode = "HWID_BOUND_FIRST_TIME";
+                } else if (dbHwid !== clientHwid) {
+                    const res = {
+                        success: false,
+                        code: "HWID_MISMATCH",
+                        message: "Perangkat tidak cocok! License key ini sudah terikat ke HWID lain.",
+                        hwid: dbHwid,
+                        is_lifetime: Boolean(license.is_lifetime),
+                        expires_at: license.expires_at,
+                        remaining_seconds: license.is_lifetime
+                            ? null
+                            : calculateRemainingSeconds(license.expires_at)
+                    };
+                    renderAuthResponse(res, isJsonMode);
+                    return res;
+                }
+
+                // 4. Aktivasi pertama kali jika activated_at masih null
+                let finalActivatedAt = license.activated_at;
+                let finalExpiresAt = license.expires_at;
+
+                if (!finalActivatedAt) {
+                    finalActivatedAt = nowIso;
+                    if (license.is_lifetime === false) {
+                        const durationSec = Math.max(0, Number(license.duration_seconds) || 0);
+                        finalExpiresAt = new Date(nowMs + durationSec * 1000).toISOString();
+                    } else {
+                        finalExpiresAt = null;
+                    }
+                }
+
+                // 5. Update status kehadiran, HWID, aktivasi & IP di Supabase
+                const updateFields = {
+                    activated_at: finalActivatedAt,
+                    expires_at: finalExpiresAt,
+                    hwid: dbHwid || clientHwid,
+                    is_online: true,
+                    last_seen: nowIso
+                };
+                if (clientPublicIp) {
+                    updateFields.ip_address = clientPublicIp;
+                }
+
+                const { data: updatedRow, error: updateErr } = await db
+                    .from("licenses")
+                    .update(updateFields)
+                    .eq("id", license.id)
+                    .select()
+                    .single();
+
+                if (updateErr) {
+                    throw new Error(`Gagal update sesi di Supabase: ${updateErr.message}`);
+                }
+
+                const remainingSeconds = updatedRow.is_lifetime
+                    ? null
+                    : calculateRemainingSeconds(updatedRow.expires_at);
+
+                const successCode = hwidStatusCode === "HWID_BOUND_FIRST_TIME" ? "AUTHORIZED_HWID_BOUND" : "AUTHORIZED";
+                const successRes = {
+                    success: true,
+                    code: successCode,
+                    message:
+                        hwidStatusCode === "HWID_BOUND_FIRST_TIME"
+                            ? "Autentikasi berhasil! HWID perangkat berhasil diikat untuk pertama kali."
+                            : "Autentikasi berhasil! HWID terverifikasi dan sesi aktif.",
+                    hwid: updatedRow.hwid,
+                    is_lifetime: Boolean(updatedRow.is_lifetime),
+                    expires_at: updatedRow.expires_at,
+                    remaining_seconds: remainingSeconds
+                };
+
+                activeSession = {
+                    id: updatedRow.id,
+                    license_key: updatedRow.license_key,
+                    hwid: updatedRow.hwid,
+                    is_lifetime: Boolean(updatedRow.is_lifetime),
+                    expires_at: updatedRow.expires_at
+                };
+
+                renderAuthResponse(successRes, isJsonMode);
+
+                if (!isJsonMode) {
+                    startSessionTimers(successRes);
+                    btnDisconnect.classList.remove("hidden");
+                }
+
+                return successRes;
+            } catch (err) {
+                const errRes = {
+                    success: false,
+                    code: "SYSTEM_ERROR",
+                    message: err.message || "Terjadi kesalahan saat berkomunikasi dengan Supabase.",
+                    hwid: clientHwid,
+                    is_lifetime: false,
+                    expires_at: null,
+                    remaining_seconds: 0
+                };
+                renderAuthResponse(errRes, isJsonMode);
+                return errRes;
+            }
+        }
+
+        /**
+         * Heartbeat otomatis tiap 30 detik + Live Countdown 1 detik
+         */
+        function startSessionTimers(latestPayload) {
+            stopSessionTimers();
+
+            heartbeatBadge.textContent = "ACTIVE (30s)";
+            heartbeatBadge.className = "text-emerald-400 font-semibold";
+
+            // Live Countdown tiap 1 detik
+            countdownTimer = setInterval(() => {
+                if (!activeSession) return;
+                if (!activeSession.is_lifetime && activeSession.expires_at) {
+                    const rem = calculateRemainingSeconds(activeSession.expires_at);
+                    cardCountdown.textContent = rem > 0 ? formatDurationSeconds(rem) : "EXPIRED (0d 0h 0m 0s)";
+                    if (rem <= 0) {
+                        // Paksa cek ulang saat waktu habis
+                        authenticateClient(activeSession.license_key, activeSession.hwid, false);
+                    }
+                }
+            }, 1000);
+
+            // Heartbeat tiap 30 detik
+            heartbeatTimer = setInterval(async () => {
+                if (!activeSession || !db) return;
+
+                const nowIso = new Date().toISOString();
+                const { data, error } = await db
+                    .from("licenses")
+                    .select("*")
+                    .eq("id", activeSession.id)
+                    .maybeSingle();
+
+                if (error || !data) {
+                    stopSessionTimers();
+                    renderAuthResponse({
+                        success: false,
+                        code: "SESSION_REVOKED",
+                        message: "License key dihapus oleh admin atau tidak ditemukan.",
+                        hwid: activeSession.hwid,
+                        is_lifetime: false,
+                        expires_at: null,
+                        remaining_seconds: 0
+                    });
+                    return;
+                }
+
+                // Cek apakah HWID di-reset / di-kick oleh admin
+                if (!data.hwid || data.hwid !== activeSession.hwid) {
+                    stopSessionTimers();
+                    activeSession = null;
+                    btnDisconnect.classList.add("hidden");
+                    renderAuthResponse({
+                        success: false,
+                        code: "KICKED_OR_HWID_RESET",
+                        message: "Sesi diputus: Admin telah me-reset HWID atau melakukan Force Kick.",
+                        hwid: data.hwid || null,
+                        is_lifetime: Boolean(data.is_lifetime),
+                        expires_at: data.expires_at,
+                        remaining_seconds: 0
+                    });
+                    return;
+                }
+
+                // Cek expired
+                if (data.is_lifetime === false && data.expires_at && Date.now() > new Date(data.expires_at).getTime()) {
+                    await db.from("licenses").update({ is_online: false }).eq("id", data.id);
+                    stopSessionTimers();
+                    activeSession = null;
+                    btnDisconnect.classList.add("hidden");
+                    renderAuthResponse({
+                        success: false,
+                        code: "EXPIRED",
+                        message: "Masa aktif license key habis saat heartbeat.",
+                        hwid: data.hwid,
+                        is_lifetime: false,
+                        expires_at: data.expires_at,
+                        remaining_seconds: 0
+                    });
+                    return;
+                }
+
+                // Update last_seen & is_online = true
+                await db
+                    .from("licenses")
+                    .update({ is_online: true, last_seen: nowIso })
+                    .eq("id", data.id);
+
+                activeSession.expires_at = data.expires_at;
+                activeSession.is_lifetime = Boolean(data.is_lifetime);
+
+                const updatedRemaining = data.is_lifetime ? null : calculateRemainingSeconds(data.expires_at);
+                const refreshedJson = {
+                    success: true,
+                    code: "HEARTBEAT_OK",
+                    message: `Heartbeat terverifikasi pada ${formatDateTime(nowIso)}.`,
+                    hwid: data.hwid,
+                    is_lifetime: Boolean(data.is_lifetime),
+                    expires_at: data.expires_at,
+                    remaining_seconds: updatedRemaining
+                };
+                renderAuthResponse(refreshedJson, false);
+            }, 30000);
+        }
+
+        function stopSessionTimers() {
+            if (heartbeatTimer) {
+                clearInterval(heartbeatTimer);
+                heartbeatTimer = null;
+            }
+            if (countdownTimer) {
+                clearInterval(countdownTimer);
+                countdownTimer = null;
+            }
+            heartbeatBadge.textContent = "IDLE";
+            heartbeatBadge.className = "text-slate-500 font-semibold";
+        }
+
+        /**
+         * Set is_online = false saat user menekan Disconnect atau menutup tab
+         */
+        async function disconnectActiveSession() {
+            if (!activeSession || !db) return;
+            const targetId = activeSession.id;
+            stopSessionTimers();
+            activeSession = null;
+            btnDisconnect.classList.add("hidden");
+
+            await db
+                .from("licenses")
+                .update({ is_online: false, last_seen: new Date().toISOString() })
+                .eq("id", targetId);
+
+            renderAuthResponse({
+                success: false,
+                code: "DISCONNECTED",
+                message: "Client memutus koneksi secara normal (is_online = false).",
+                hwid: hwidInput.value.trim() || null,
+                is_lifetime: false,
+                expires_at: null,
+                remaining_seconds: 0
+            });
+        }
+
+        /**
+         * Gunakan fetch(..., { keepalive: true }) pada pagehide/beforeunload agar
+         * Supabase REST API menerima PATCH is_online = false saat tab ditutup.
+         */
+        function sendOfflineKeepalive() {
+            if (!activeSession || !isSupabaseConfigured()) return;
+            try {
+                const endpoint = `${SUPABASE_URL.replace(/\/+$/, "")}/rest/v1/licenses?id=eq.${encodeURIComponent(activeSession.id)}`;
+                fetch(endpoint, {
+                    method: "PATCH",
+                    keepalive: true,
+                    headers: {
+                        "Content-Type": "application/json",
+                        apikey: SUPABASE_ANON_KEY,
+                        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+                        Prefer: "return=minimal"
+                    },
+                    body: JSON.stringify({
+                        is_online: false,
+                        last_seen: new Date().toISOString()
+                    })
+                });
+            } catch (_) {}
+        }
+
+        window.addEventListener("pagehide", sendOfflineKeepalive);
+        window.addEventListener("beforeunload", sendOfflineKeepalive);
+
+        btnDisconnect.addEventListener("click", disconnectActiveSession);
+
+        connectForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            btnConnect.disabled = true;
+            btnConnect.textContent = "AUTHENTICATING...";
+            await authenticateClient(keyInput.value, hwidInput.value, false);
+            btnConnect.disabled = false;
+            btnConnect.textContent = "CONNECT & AUTHENTICATE";
+        });
+
+        btnCopyJson.addEventListener("click", async () => {
+            await copyTextToClipboard(lastJsonString);
+            btnCopyJson.textContent = "Copied!";
+            setTimeout(() => {
+                btnCopyJson.textContent = "Copy JSON";
+            }, 1500);
+        });
+
+        // Inisialisasi saat halaman dimuat (support URL query params ?key=...&hwid=...&mode=json)
+        document.addEventListener("DOMContentLoaded", async () => {
+            await detectPublicIP();
+
+            const params = new URLSearchParams(window.location.search);
+            const urlKey = params.get("key");
+            const urlHwid = params.get("hwid");
+            const urlMode = params.get("mode");
+            const isJsonMode = urlMode && urlMode.toLowerCase() === "json";
+
+            if (urlKey) {
+                keyInput.value = urlKey.toUpperCase();
+            }
+            if (urlHwid) {
+                hwidInput.value = urlHwid;
+            }
+
+            if (urlKey && urlHwid) {
+                await authenticateClient(urlKey, urlHwid, isJsonMode);
+            } else if (isJsonMode) {
+                renderAuthResponse(
+                    {
+                        success: false,
+                        code: "MISSING_PARAMETERS",
+                        message: "Sertakan parameter ?key=LICENSE_KEY&hwid=DEVICE_HWID&mode=json pada URL.",
+                        hwid: urlHwid || null,
+                        is_lifetime: false,
+                        expires_at: null,
+                        remaining_seconds: 0
+                    },
+                    true
+                );
+            }
+        });
+    </script>
+</body>
+</html>

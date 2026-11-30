@@ -1,0 +1,146 @@
+html
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SFQ LOGOUT // Destroying Encrypted Session</title>
+
+    <!-- Google Fonts: Orbitron & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Orbitron:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        cyberBg: '#05050A',
+                        cyberPanel: '#0D0E17',
+                        cyberCyan: '#00F0FF',
+                        cyberPurple: '#8B5CF6',
+                    },
+                    fontFamily: {
+                        orbitron: ['Orbitron', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        };
+    </script>
+
+    <!-- Pembersihan sesi instan saat halaman dimuat -->
+    <script>
+        (function purgeAllSessionsImmediately() {
+            try {
+                localStorage.clear();
+                sessionStorage.clear();
+            } catch (_) {
+                try {
+                    localStorage.removeItem("sfq_admin_session_v1");
+                } catch (__) {}
+            }
+        })();
+    </script>
+
+    <style>
+        body {
+            background-color: #05050A;
+            background-image:
+                radial-gradient(circle at 50% 35%, rgba(0, 240, 255, 0.09) 0%, transparent 45%),
+                radial-gradient(circle at 50% 75%, rgba(139, 92, 246, 0.08) 0%, transparent 45%);
+        }
+    </style>
+</head>
+<body class="min-h-screen text-slate-200 font-mono flex items-center justify-center p-4 selection:bg-cyberCyan selection:text-black">
+
+    <main class="w-full max-w-md bg-cyberPanel border border-cyberCyan/30 rounded-2xl p-6 md:p-8 shadow-[0_0_40px_rgba(0,240,255,0.1)] relative overflow-hidden">
+        <div class="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-red-500 via-cyberPurple to-cyberCyan"></div>
+
+        <!-- Terminal Header -->
+        <div class="flex items-center justify-between pb-4 mb-5 border-b border-slate-800">
+            <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-red-500"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+                <span class="ml-2 text-xs text-slate-400">session-terminator</span>
+            </div>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-red-500/15 border border-red-500/40 text-red-300 font-bold">
+                LOGOUT
+            </span>
+        </div>
+
+        <h1 class="font-orbitron text-xl font-bold text-white tracking-wider mb-1">
+            TERMINATING <span class="text-cyberCyan">SESSION</span>
+        </h1>
+        <p class="text-xs text-slate-400 mb-5">
+            Membersihkan seluruh token autentikasi lokal Anda secara aman.
+        </p>
+
+        <!-- Terminal Cleanup Logs -->
+        <div class="bg-cyberBg border border-slate-800 rounded-xl p-4 space-y-2 text-xs mb-5 min-h-[108px]">
+            <div id="log-step-1" class="text-cyberCyan opacity-0 transition-opacity duration-200">
+                &gt; Destroying local session tokens... <span class="text-emerald-400">[OK]</span>
+            </div>
+            <div id="log-step-2" class="text-cyberCyan opacity-0 transition-opacity duration-200">
+                &gt; Disconnecting admin channel... <span class="text-emerald-400">[OK]</span>
+            </div>
+            <div id="log-step-3" class="text-cyberPurple opacity-0 transition-opacity duration-200">
+                &gt; Redirecting to login...
+            </div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden mb-5 border border-slate-800">
+            <div id="logout-progress" class="h-full bg-gradient-to-r from-cyberCyan to-cyberPurple transition-all duration-500" style="width: 10%"></div>
+        </div>
+
+        <!-- Manual Action Button -->
+        <a
+            href="login.html"
+            class="block w-full text-center py-3 rounded-xl font-orbitron font-bold text-xs tracking-widest uppercase bg-cyberBg hover:bg-slate-900 border border-cyberCyan/50 text-cyberCyan transition"
+        >
+            Return to Login Now
+        </a>
+    </main>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            // Pastikan pembersihan ulang localStorage & sessionStorage
+            try {
+                localStorage.clear();
+                sessionStorage.clear();
+            } catch (_) {}
+
+            const step1 = document.getElementById("log-step-1");
+            const step2 = document.getElementById("log-step-2");
+            const step3 = document.getElementById("log-step-3");
+            const progress = document.getElementById("logout-progress");
+
+            setTimeout(() => {
+                step1.classList.remove("opacity-0");
+                progress.style.width = "40%";
+            }, 150);
+
+            setTimeout(() => {
+                step2.classList.remove("opacity-0");
+                progress.style.width = "75%";
+            }, 650);
+
+            setTimeout(() => {
+                step3.classList.remove("opacity-0");
+                progress.style.width = "100%";
+            }, 1200);
+
+            // Redirect otomatis ke login.html tepat dalam 2 detik
+            setTimeout(() => {
+                window.location.replace("login.html");
+            }, 2000);
+        });
+    </script>
+</body>
+</html>
