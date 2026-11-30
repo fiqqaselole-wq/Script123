@@ -1,0 +1,1118 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SFQ License Console — Dashboard</title>
+
+    <!-- SESSION GUARD -->
+    <script>
+        (function sessionGuardHead() {
+            const SESSION_KEY = "sfq_admin_session_v1";
+            try {
+                const raw = localStorage.getItem(SESSION_KEY);
+                if (!raw) {
+                    window.location.replace("index.html");
+                    return;
+                }
+                const session = JSON.parse(raw);
+                if (!session || !session.id || !session.license_key) {
+                    localStorage.removeItem(SESSION_KEY);
+                    window.location.replace("index.html");
+                }
+            } catch (_) {
+                localStorage.removeItem(SESSION_KEY);
+                window.location.replace("index.html");
+            }
+        })();
+    </script>
+
+    <!-- Google Fonts: Orbitron & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Orbitron:wght@600;700&display=swap" rel="stylesheet" />
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        cyberBg: '#05050A',
+                        cyberPanel: '#0D0E17',
+                        cyberCyan: '#00F0FF',
+                        cyberPurple: '#8B5CF6',
+                    },
+                    fontFamily: {
+                        orbitron: ['Orbitron', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        };
+    </script>
+
+    <!-- Supabase JS SDK v2 -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="supabase-config.js"></script>
+
+    <style>
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #05050A; }
+        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #475569; }
+    </style>
+</head>
+<body class="min-h-screen bg-cyberBg text-slate-200 font-mono antialiased selection:bg-cyberCyan selection:text-cyberBg">
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-[100] flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+
+    <!-- Mobile Top Header -->
+    <header class="lg:hidden sticky top-0 z-40 bg-cyberPanel/95 border-b border-white/[0.08] px-4 py-3 flex items-center justify-between backdrop-blur-md">
+        <span class="font-orbitron font-bold text-sm text-white">SFQ CONSOLE</span>
+        <button id="mobile-sidebar-toggle" class="px-3 py-1.5 rounded-lg bg-cyberBg border border-white/10 text-slate-300 text-xs">
+            Menu
+        </button>
+    </header>
+
+    <div class="flex min-h-screen">
+        <!-- FIXED LEFT SIDEBAR -->
+        <aside
+            id="left-sidebar"
+            class="fixed inset-y-0 left-0 z-50 w-64 bg-cyberPanel border-r border-white/[0.08] flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200"
+        >
+            <!-- Brand -->
+            <div class="p-5 border-b border-white/[0.07]">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-8 h-8 rounded-lg bg-cyberBg border border-white/10 flex items-center justify-center">
+                            <svg class="w-4 h-4 text-cyberCyan" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+                            </svg>
+                        </div>
+                        <div>
+                            <div class="font-orbitron font-bold text-sm text-white">SFQ CORE</div>
+                            <div class="text-[10px] text-slate-500">License &amp; HWID</div>
+                        </div>
+                    </div>
+                    <button id="close-sidebar-mobile" class="lg:hidden text-slate-400 hover:text-white text-lg">&times;</button>
+                </div>
+
+                <div class="mt-4 flex items-center justify-between px-2.5 py-1.5 rounded-md bg-cyberBg border border-white/[0.06] text-[11px]">
+                    <span class="text-slate-500">Realtime</span>
+                    <span id="realtime-status-badge" class="flex items-center gap-1.5 text-amber-400">
+                        <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+                        Connecting
+                    </span>
+                </div>
+            </div>
+
+            <!-- Navigation -->
+            <nav class="p-3 space-y-1 flex-1 overflow-y-auto">
+                <div class="px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                    Workspace
+                </div>
+
+                <button
+                    type="button"
+                    data-tab="generator"
+                    class="nav-tab-btn w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-left text-xs font-medium transition-colors bg-white/[0.06] text-white border border-white/10"
+                >
+                    <span class="flex items-center gap-2.5">
+                        <svg class="w-4 h-4 text-cyberCyan shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                        </svg>
+                        <span>Key Generator</span>
+                    </span>
+                    <span id="sidebar-total-keys-badge" class="px-1.5 py-0.5 rounded bg-cyberBg text-[10px] text-slate-400">0</span>
+                </button>
+
+                <button
+                    type="button"
+                    data-tab="online"
+                    class="nav-tab-btn w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-left text-xs font-medium transition-colors border border-transparent text-slate-400 hover:text-white hover:bg-white/[0.03]"
+                >
+                    <span class="flex items-center gap-2.5">
+                        <svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                        </svg>
+                        <span>Online Monitor</span>
+                    </span>
+                    <span id="sidebar-online-badge" class="px-1.5 py-0.5 rounded bg-emerald-500/10 border border-emerald-500/20 text-[10px] text-emerald-400">0</span>
+                </button>
+
+                <div class="pt-4 mt-4 border-t border-white/[0.06]">
+                    <div class="px-2.5 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                        Client Portal
+                    </div>
+                    <a
+                        href="connect.html"
+                        target="_blank"
+                        class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs text-slate-400 hover:text-white hover:bg-white/[0.03] transition"
+                    >
+                        <span>Open connect.html</span>
+                        <span class="text-slate-600">&nearr;</span>
+                    </a>
+                </div>
+            </nav>
+
+            <!-- BOTTOM PROFILE & LOGOUT -->
+            <div class="mt-auto border-t border-white/[0.08] p-3.5 bg-cyberBg/40">
+                <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <img
+                            id="admin-avatar-img"
+                            src="https://api.dicebear.com/9.x/initials/svg?seed=Admin&backgroundColor=0d0e17&textColor=00f0ff"
+                            alt="Admin Avatar"
+                            class="w-8 h-8 rounded-full object-cover border border-cyberCyan/60 shrink-0 bg-cyberPanel"
+                        />
+                        <div class="min-w-0">
+                            <div id="admin-owner-name" class="text-xs font-semibold text-white truncate">Admin</div>
+                            <div id="admin-key-preview" class="text-[10px] text-slate-500 truncate">Session Active</div>
+                        </div>
+                    </div>
+
+                    <a
+                        href="logout.html"
+                        title="Logout"
+                        class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md bg-white/[0.04] hover:bg-red-500/15 border border-white/10 hover:border-red-500/30 text-slate-300 hover:text-red-300 text-[11px] transition shrink-0"
+                    >
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                        </svg>
+                        <span>Logout</span>
+                    </a>
+                </div>
+            </div>
+        </aside>
+
+        <!-- MAIN CONTENT -->
+        <main class="flex-1 lg:ml-64 p-4 md:p-8 max-w-full overflow-x-hidden">
+            <!-- Stats Cards -->
+            <section class="grid grid-cols-2 xl:grid-cols-4 gap-3.5 mb-6">
+                <div class="bg-cyberPanel border border-white/[0.07] rounded-xl p-4">
+                    <div class="text-[11px] text-slate-400">Total Keys</div>
+                    <div id="stat-total-keys" class="font-orbitron text-2xl font-bold text-white mt-1">0</div>
+                </div>
+                <div class="bg-cyberPanel border border-white/[0.07] rounded-xl p-4">
+                    <div class="text-[11px] text-slate-400">Active Keys</div>
+                    <div id="stat-active-keys" class="font-orbitron text-2xl font-bold text-cyberCyan mt-1">0</div>
+                </div>
+                <div class="bg-cyberPanel border border-white/[0.07] rounded-xl p-4">
+                    <div class="flex items-center justify-between">
+                        <span class="text-[11px] text-slate-400">Online Now</span>
+                        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    </div>
+                    <div id="stat-online-keys" class="font-orbitron text-2xl font-bold text-emerald-400 mt-1">0</div>
+                </div>
+                <div class="bg-cyberPanel border border-white/[0.07] rounded-xl p-4">
+                    <div class="text-[11px] text-slate-400">Lifetime Keys</div>
+                    <div id="stat-lifetime-keys" class="font-orbitron text-2xl font-bold text-cyberPurple mt-1">0</div>
+                </div>
+            </section>
+
+            <!-- TAB 1: KEY GENERATOR & DATABASE MANAGER -->
+            <section id="tab-generator" class="space-y-6">
+                <div class="bg-cyberPanel border border-white/[0.08] rounded-xl p-5 md:p-6">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 mb-5 border-b border-white/[0.06]">
+                        <div>
+                            <h2 class="text-sm font-semibold text-white">Buat License Key Baru</h2>
+                            <p class="text-xs text-slate-400 mt-0.5">Data langsung disimpan ke tabel <code class="text-slate-300">licenses</code> Supabase.</p>
+                        </div>
+                        <button
+                            type="button"
+                            id="refresh-db-btn"
+                            class="self-start sm:self-auto px-3 py-1.5 rounded-lg bg-cyberBg border border-white/10 hover:border-white/25 text-xs text-slate-300 transition"
+                        >
+                            Sync Data
+                        </button>
+                    </div>
+
+                    <form id="create-license-form" class="space-y-4">
+                        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                            <div>
+                                <label for="custom-key-input" class="block text-xs text-slate-300 mb-1.5">
+                                    Custom License Key <span class="text-slate-500">(opsional)</span>
+                                </label>
+                                <div class="flex gap-2">
+                                    <input
+                                        id="custom-key-input"
+                                        type="text"
+                                        placeholder="SFQ-XXXX-XXXX-XXXX"
+                                        class="flex-1 bg-cyberBg border border-white/10 focus:border-cyberCyan rounded-lg px-3.5 py-2 text-xs text-white placeholder-slate-600 outline-none uppercase"
+                                    />
+                                    <button
+                                        type="button"
+                                        id="btn-generate-random"
+                                        class="px-3.5 py-2 rounded-lg bg-white/[0.05] hover:bg-white/10 border border-white/10 text-xs text-slate-200 transition shrink-0"
+                                    >
+                                        Generate Random
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div>
+                                <label for="notes-input" class="block text-xs text-slate-300 mb-1.5">
+                                    Notes / Buyer Name <span class="text-slate-500">(opsional)</span>
+                                </label>
+                                <input
+                                    id="notes-input"
+                                    type="text"
+                                    placeholder="Nama client atau catatan"
+                                    class="w-full bg-cyberBg border border-white/10 focus:border-cyberCyan rounded-lg px-3.5 py-2 text-xs text-white placeholder-slate-600 outline-none"
+                                />
+                            </div>
+                        </div>
+
+                        <!-- Duration + Lifetime -->
+                        <div class="bg-cyberBg border border-white/[0.07] rounded-lg p-4">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3.5">
+                                <div class="text-xs">
+                                    <span class="text-slate-400">Total Durasi: </span>
+                                    <span id="duration-preview-text" class="text-white font-medium">1d 0h 0m 0s (86400 detik)</span>
+                                </div>
+
+                                <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                                    <input id="lifetime-toggle" type="checkbox" class="sr-only peer" />
+                                    <div class="w-9 h-5 bg-slate-700 rounded-full peer peer-checked:bg-cyberPurple relative transition after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-4 after:h-4 after:bg-white after:rounded-full after:transition-all peer-checked:after:translate-x-4"></div>
+                                    <span class="text-xs font-medium text-slate-200">Lifetime Key</span>
+                                </label>
+                            </div>
+
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                <div>
+                                    <label for="dur-days" class="block text-[11px] text-slate-400 mb-1">Days</label>
+                                    <input id="dur-days" type="number" min="0" value="1" class="w-full bg-cyberPanel border border-white/10 focus:border-cyberCyan rounded-lg px-3 py-2 text-xs text-white outline-none disabled:opacity-40 disabled:cursor-not-allowed" />
+                                </div>
+                                <div>
+                                    <label for="dur-hours" class="block text-[11px] text-slate-400 mb-1">Hours</label>
+                                    <input id="dur-hours" type="number" min="0" max="23" value="0" class="w-full bg-cyberPanel border border-white/10 focus:border-cyberCyan rounded-lg px-3 py-2 text-xs text-white outline-none disabled:opacity-40 disabled:cursor-not-allowed" />
+                                </div>
+                                <div>
+                                    <label for="dur-minutes" class="block text-[11px] text-slate-400 mb-1">Minutes</label>
+                                    <input id="dur-minutes" type="number" min="0" max="59" value="0" class="w-full bg-cyberPanel border border-white/10 focus:border-cyberCyan rounded-lg px-3 py-2 text-xs text-white outline-none disabled:opacity-40 disabled:cursor-not-allowed" />
+                                </div>
+                                <div>
+                                    <label for="dur-seconds" class="block text-[11px] text-slate-400 mb-1">Seconds</label>
+                                    <input id="dur-seconds" type="number" min="0" max="59" value="0" class="w-full bg-cyberPanel border border-white/10 focus:border-cyberCyan rounded-lg px-3 py-2 text-xs text-white outline-none disabled:opacity-40 disabled:cursor-not-allowed" />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1">
+                            <span class="text-[11px] text-slate-500">
+                                Timer mulai berjalan saat key pertama kali diaktivasi client.
+                            </span>
+                            <button
+                                type="submit"
+                                id="btn-create-key"
+                                class="px-5 py-2.5 rounded-lg font-semibold text-xs bg-cyberCyan text-cyberBg hover:bg-cyan-300 transition disabled:opacity-50"
+                            >
+                                Create License Key
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Database Table -->
+                <div class="bg-cyberPanel border border-white/[0.08] rounded-xl overflow-hidden">
+                    <div class="p-5 border-b border-white/[0.06] flex flex-col md:flex-row md:items-center justify-between gap-3">
+                        <div>
+                            <h3 class="text-sm font-semibold text-white">Database Manager</h3>
+                            <p class="text-xs text-slate-400 mt-0.5">Live countdown berjalan otomatis tiap detik.</p>
+                        </div>
+
+                        <div class="flex flex-col sm:flex-row gap-2">
+                            <input
+                                id="search-licenses-input"
+                                type="text"
+                                placeholder="Cari key, HWID, notes..."
+                                class="bg-cyberBg border border-white/10 focus:border-cyberCyan rounded-lg px-3 py-1.5 text-xs text-white placeholder-slate-500 outline-none w-full sm:w-56"
+                            />
+                            <select
+                                id="filter-status-select"
+                                class="bg-cyberBg border border-white/10 focus:border-cyberCyan rounded-lg px-3 py-1.5 text-xs text-slate-200 outline-none"
+                            >
+                                <option value="ALL">Semua Status</option>
+                                <option value="ACTIVE">Active</option>
+                                <option value="PENDING">Pending Activation</option>
+                                <option value="LIFETIME">Lifetime</option>
+                                <option value="EXPIRED">Expired</option>
+                                <option value="BOUND">HWID Bound</option>
+                                <option value="UNBOUND">HWID Unbound</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead>
+                                <tr class="bg-cyberBg/60 border-b border-white/[0.06] text-[11px] text-slate-400">
+                                    <th class="px-4 py-3 font-medium">License Key</th>
+                                    <th class="px-4 py-3 font-medium">Sisa Waktu</th>
+                                    <th class="px-4 py-3 font-medium">HWID</th>
+                                    <th class="px-4 py-3 font-medium">Notes</th>
+                                    <th class="px-4 py-3 font-medium">Created</th>
+                                    <th class="px-4 py-3 font-medium text-right">Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="licenses-table-body" class="divide-y divide-white/[0.05]">
+                                <tr>
+                                    <td colspan="6" class="px-4 py-10 text-center text-slate-500">
+                                        Memuat data lisensi...
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 2: ONLINE USERS & HWID MONITOR -->
+            <section id="tab-online" class="hidden">
+                <div class="bg-cyberPanel border border-white/[0.08] rounded-xl overflow-hidden">
+                    <div class="p-5 border-b border-white/[0.06] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                                <h2 class="text-sm font-semibold text-white">Online Users &amp; HWID Monitor</h2>
+                            </div>
+                            <p class="text-xs text-slate-400 mt-0.5">
+                                Menampilkan client aktif (<code class="text-slate-300">is_online = true</code> atau aktif &le; 5 menit terakhir).
+                            </p>
+                        </div>
+                        <button
+                            type="button"
+                            id="refresh-online-btn"
+                            class="self-start sm:self-auto px-3 py-1.5 rounded-lg bg-cyberBg border border-white/10 hover:border-white/25 text-xs text-slate-300 transition"
+                        >
+                            Refresh
+                        </button>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse text-xs">
+                            <thead>
+                                <tr class="bg-cyberBg/60 border-b border-white/[0.06] text-[11px] text-slate-400">
+                                    <th class="px-4 py-3 font-medium">Status</th>
+                                    <th class="px-4 py-3 font-medium">License Key</th>
+                                    <th class="px-4 py-3 font-medium">Device HWID</th>
+                                    <th class="px-4 py-3 font-medium">IP Address</th>
+                                    <th class="px-4 py-3 font-medium">Sisa Durasi / Last Seen</th>
+                                    <th class="px-4 py-3 font-medium text-right">Control</th>
+                                </tr>
+                            </thead>
+                            <tbody id="online-users-table-body" class="divide-y divide-white/[0.05]">
+                                <tr>
+                                    <td colspan="6" class="px-4 py-10 text-center text-slate-500">
+                                        Memindai sesi aktif...
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- MODAL: EXTEND TIME -->
+    <div id="extend-modal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+        <div class="bg-cyberPanel border border-white/10 rounded-xl max-w-md w-full p-5 shadow-2xl">
+            <h3 class="text-sm font-semibold text-white mb-1">Extend License Time</h3>
+            <p class="text-xs text-slate-400 mb-4">
+                Key: <span id="extend-modal-key" class="text-cyberCyan font-medium"></span>
+            </p>
+            <form id="extend-time-form" class="space-y-4">
+                <input type="hidden" id="extend-license-id" />
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">Days</label>
+                        <input id="ext-days" type="number" min="0" value="1" class="w-full bg-cyberBg border border-white/10 rounded-lg px-2.5 py-2 text-xs text-white outline-none focus:border-cyberCyan" />
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">Hours</label>
+                        <input id="ext-hours" type="number" min="0" value="0" class="w-full bg-cyberBg border border-white/10 rounded-lg px-2.5 py-2 text-xs text-white outline-none focus:border-cyberCyan" />
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">Minutes</label>
+                        <input id="ext-minutes" type="number" min="0" value="0" class="w-full bg-cyberBg border border-white/10 rounded-lg px-2.5 py-2 text-xs text-white outline-none focus:border-cyberCyan" />
+                    </div>
+                    <div>
+                        <label class="block text-[11px] text-slate-400 mb-1">Seconds</label>
+                        <input id="ext-seconds" type="number" min="0" value="0" class="w-full bg-cyberBg border border-white/10 rounded-lg px-2.5 py-2 text-xs text-white outline-none focus:border-cyberCyan" />
+                    </div>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" id="cancel-extend-btn" class="px-3.5 py-2 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-slate-300">Batal</button>
+                    <button type="submit" class="px-3.5 py-2 rounded-lg bg-cyberCyan text-cyberBg font-semibold text-xs hover:bg-cyan-300">Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: DELETE KEY CONFIRMATION -->
+    <div id="delete-modal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+        <div class="bg-cyberPanel border border-red-500/30 rounded-xl max-w-md w-full p-5 shadow-2xl">
+            <h3 class="text-sm font-semibold text-red-400 mb-2">Hapus License Key</h3>
+            <p class="text-xs text-slate-300 leading-relaxed mb-5">
+                Hapus permanen key <span id="delete-modal-key" class="text-white font-semibold"></span> dari Supabase? Tindakan ini tidak dapat dibatalkan.
+            </p>
+            <input type="hidden" id="delete-license-id" />
+            <div class="flex justify-end gap-2">
+                <button type="button" id="cancel-delete-btn" class="px-3.5 py-2 rounded-lg bg-white/5 hover:bg-white/10 text-xs text-slate-300">Batal</button>
+                <button type="button" id="confirm-delete-btn" class="px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white font-semibold text-xs">Hapus</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let allLicenses = [];
+        let realtimeChannel = null;
+
+        const sidebar = document.getElementById("left-sidebar");
+        const mobileSidebarToggle = document.getElementById("mobile-sidebar-toggle");
+        const closeSidebarMobile = document.getElementById("close-sidebar-mobile");
+        const navTabBtns = document.querySelectorAll(".nav-tab-btn");
+        const tabGenerator = document.getElementById("tab-generator");
+        const tabOnline = document.getElementById("tab-online");
+
+        const realtimeStatusBadge = document.getElementById("realtime-status-badge");
+        const licensesTableBody = document.getElementById("licenses-table-body");
+        const onlineTableBody = document.getElementById("online-users-table-body");
+
+        const createForm = document.getElementById("create-license-form");
+        const customKeyInput = document.getElementById("custom-key-input");
+        const btnGenerateRandom = document.getElementById("btn-generate-random");
+        const notesInput = document.getElementById("notes-input");
+        const lifetimeToggle = document.getElementById("lifetime-toggle");
+        const durDays = document.getElementById("dur-days");
+        const durHours = document.getElementById("dur-hours");
+        const durMinutes = document.getElementById("dur-minutes");
+        const durSeconds = document.getElementById("dur-seconds");
+        const durationPreviewText = document.getElementById("duration-preview-text");
+        const btnCreateKey = document.getElementById("btn-create-key");
+
+        const searchInput = document.getElementById("search-licenses-input");
+        const filterSelect = document.getElementById("filter-status-select");
+
+        const extendModal = document.getElementById("extend-modal");
+        const extendModalKey = document.getElementById("extend-modal-key");
+        const extendLicenseId = document.getElementById("extend-license-id");
+        const extendTimeForm = document.getElementById("extend-time-form");
+        const deleteModal = document.getElementById("delete-modal");
+        const deleteModalKey = document.getElementById("delete-modal-key");
+        const deleteLicenseId = document.getElementById("delete-license-id");
+
+        function showToast(message, type = "info") {
+            const container = document.getElementById("toast-container");
+            const toast = document.createElement("div");
+            const colors = {
+                success: "bg-emerald-950/95 border-emerald-500/50 text-emerald-200",
+                error: "bg-red-950/95 border-red-500/50 text-red-200",
+                info: "bg-cyberPanel/95 border-white/15 text-slate-200"
+            };
+            toast.className = `pointer-events-auto border rounded-lg px-3.5 py-2.5 text-xs shadow-lg backdrop-blur-md transition-opacity ${colors[type] || colors.info}`;
+            toast.textContent = message;
+            container.appendChild(toast);
+            setTimeout(() => {
+                toast.style.opacity = "0";
+                setTimeout(() => toast.remove(), 200);
+            }, 3000);
+        }
+
+        mobileSidebarToggle.addEventListener("click", () => sidebar.classList.remove("-translate-x-full"));
+        closeSidebarMobile.addEventListener("click", () => sidebar.classList.add("-translate-x-full"));
+
+        function switchTab(tabName) {
+            if (tabName === "generator") {
+                tabGenerator.classList.remove("hidden");
+                tabOnline.classList.add("hidden");
+            } else {
+                tabGenerator.classList.add("hidden");
+                tabOnline.classList.remove("hidden");
+            }
+
+            navTabBtns.forEach((btn) => {
+                const isTarget = btn.dataset.tab === tabName;
+                if (isTarget) {
+                    btn.className =
+                        "nav-tab-btn w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-left text-xs font-medium transition-colors bg-white/[0.06] text-white border border-white/10";
+                } else {
+                    btn.className =
+                        "nav-tab-btn w-full flex items-center justify-between px-3 py-2.5 rounded-lg text-left text-xs font-medium transition-colors border border-transparent text-slate-400 hover:text-white hover:bg-white/[0.03]";
+                }
+            });
+
+            if (window.innerWidth < 1024) {
+                sidebar.classList.add("-translate-x-full");
+            }
+        }
+
+        navTabBtns.forEach((btn) => {
+            btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+        });
+
+        async function verifyAdminSessionLive() {
+            const raw = localStorage.getItem(ADMIN_SESSION_STORAGE_KEY);
+            if (!raw) {
+                window.location.replace("index.html");
+                return false;
+            }
+            let session;
+            try {
+                session = JSON.parse(raw);
+            } catch (_) {
+                localStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
+                window.location.replace("index.html");
+                return false;
+            }
+
+            document.getElementById("admin-owner-name").textContent = session.owner_name || "Admin";
+            document.getElementById("admin-key-preview").textContent = session.license_key || "Active";
+            if (session.avatar_url) {
+                document.getElementById("admin-avatar-img").src = session.avatar_url;
+            }
+
+            if (!db) return false;
+
+            const { data, error } = await db
+                .from("admin_keys")
+                .select("id, license_key, owner_name, avatar_url, is_active")
+                .eq("license_key", session.license_key)
+                .eq("is_active", true)
+                .maybeSingle();
+
+            if (error) {
+                showToast(`Gagal memverifikasi status admin: ${error.message}`, "error");
+                return false;
+            }
+
+            if (!data) {
+                localStorage.removeItem(ADMIN_SESSION_STORAGE_KEY);
+                window.location.replace("index.html");
+                return false;
+            }
+
+            document.getElementById("admin-owner-name").textContent = data.owner_name || "Admin";
+            if (data.avatar_url) {
+                document.getElementById("admin-avatar-img").src = data.avatar_url;
+            }
+            return true;
+        }
+
+        function getDurationSecondsFromInputs() {
+            if (lifetimeToggle.checked) return 0;
+            const d = Math.max(0, parseInt(durDays.value, 10) || 0);
+            const h = Math.max(0, parseInt(durHours.value, 10) || 0);
+            const m = Math.max(0, parseInt(durMinutes.value, 10) || 0);
+            const s = Math.max(0, parseInt(durSeconds.value, 10) || 0);
+            return d * 86400 + h * 3600 + m * 60 + s;
+        }
+
+        function updateDurationPreview() {
+            if (lifetimeToggle.checked) {
+                durationPreviewText.textContent = "Lifetime (Tanpa batas waktu)";
+                durationPreviewText.className = "text-cyberPurple font-medium";
+                return;
+            }
+            const total = getDurationSecondsFromInputs();
+            durationPreviewText.textContent = `${formatDurationSeconds(total)} (${total} detik)`;
+            durationPreviewText.className = "text-white font-medium";
+        }
+
+        lifetimeToggle.addEventListener("change", () => {
+            const disabled = lifetimeToggle.checked;
+            [durDays, durHours, durMinutes, durSeconds].forEach((inp) => {
+                inp.disabled = disabled;
+            });
+            updateDurationPreview();
+        });
+
+        [durDays, durHours, durMinutes, durSeconds].forEach((inp) => {
+            inp.addEventListener("input", updateDurationPreview);
+        });
+
+        btnGenerateRandom.addEventListener("click", () => {
+            customKeyInput.value = generateCryptoLicenseKey("SFQ");
+        });
+
+        async function fetchAllLicenses() {
+            if (!db) return;
+
+            const { data, error } = await db
+                .from("licenses")
+                .select("*")
+                .order("created_at", { ascending: false });
+
+            if (error) {
+                showToast(`Error memuat database: ${error.message}`, "error");
+                licensesTableBody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="px-4 py-8 text-center text-red-400">
+                            Gagal memuat data dari Supabase: ${escapeHTML(error.message)}
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            allLicenses = data || [];
+            renderDashboardUI();
+        }
+
+        function isLicenseCurrentlyOnline(row) {
+            if (row.is_online === true) return true;
+            if (!row.last_seen) return false;
+            const diffMs = Date.now() - new Date(row.last_seen).getTime();
+            return diffMs >= 0 && diffMs <= 5 * 60 * 1000;
+        }
+
+        function renderDashboardUI() {
+            updateStats();
+            renderLicensesTable();
+            renderOnlineUsersTable();
+        }
+
+        function updateStats() {
+            const total = allLicenses.length;
+            let activeCount = 0;
+            let onlineCount = 0;
+            let lifetimeCount = 0;
+
+            for (const item of allLicenses) {
+                const timeInfo = getLicenseTimeStatus(item);
+                if (timeInfo.status === "ACTIVE" || timeInfo.status === "LIFETIME" || timeInfo.status === "PENDING") {
+                    activeCount++;
+                }
+                if (item.is_lifetime) lifetimeCount++;
+                if (isLicenseCurrentlyOnline(item)) onlineCount++;
+            }
+
+            document.getElementById("stat-total-keys").textContent = total;
+            document.getElementById("stat-active-keys").textContent = activeCount;
+            document.getElementById("stat-online-keys").textContent = onlineCount;
+            document.getElementById("stat-lifetime-keys").textContent = lifetimeCount;
+
+            document.getElementById("sidebar-total-keys-badge").textContent = total;
+            document.getElementById("sidebar-online-badge").textContent = onlineCount;
+        }
+
+        function getTimeBadgeHTML(row) {
+            const info = getLicenseTimeStatus(row);
+            if (info.status === "LIFETIME") {
+                return `<span class="inline-flex items-center px-2 py-0.5 rounded bg-cyberPurple/15 border border-cyberPurple/30 text-cyberPurple font-medium text-[11px]">${info.text}</span>`;
+            }
+            if (info.status === "PENDING") {
+                return `<span class="inline-flex items-center px-2 py-0.5 rounded bg-white/5 border border-white/10 text-slate-300 text-[11px]">${info.text}</span>`;
+            }
+            if (info.status === "EXPIRED") {
+                return `<span class="inline-flex items-center px-2 py-0.5 rounded bg-red-500/10 border border-red-500/30 text-red-400 font-medium text-[11px]">${info.text}</span>`;
+            }
+            return `<span class="inline-flex items-center px-2 py-0.5 rounded bg-cyberCyan/10 border border-cyberCyan/25 text-cyberCyan font-medium text-[11px]">${info.text}</span>`;
+        }
+
+        function renderLicensesTable() {
+            const query = searchInput.value.trim().toLowerCase();
+            const statusFilter = filterSelect.value;
+
+            const filtered = allLicenses.filter((row) => {
+                const matchesQuery =
+                    !query ||
+                    (row.license_key && row.license_key.toLowerCase().includes(query)) ||
+                    (row.hwid && row.hwid.toLowerCase().includes(query)) ||
+                    (row.notes && row.notes.toLowerCase().includes(query));
+
+                if (!matchesQuery) return false;
+
+                const timeStatus = getLicenseTimeStatus(row).status;
+                if (statusFilter === "ALL") return true;
+                if (statusFilter === "BOUND") return Boolean(row.hwid && row.hwid.trim() !== "");
+                if (statusFilter === "UNBOUND") return !row.hwid || row.hwid.trim() === "";
+                return timeStatus === statusFilter;
+            });
+
+            if (filtered.length === 0) {
+                licensesTableBody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="px-4 py-10 text-center text-slate-500">
+                            Tidak ada license key yang sesuai filter.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            licensesTableBody.innerHTML = filtered
+                .map((row) => {
+                    const hasHwid = Boolean(row.hwid && row.hwid.trim() !== "");
+                    const isOnline = isLicenseCurrentlyOnline(row);
+                    const safeKey = escapeHTML(row.license_key);
+                    const safeHwid = escapeHTML(row.hwid || "");
+                    const safeNotes = escapeHTML(row.notes || "—");
+
+                    return `
+                        <tr class="hover:bg-white/[0.02] transition-colors" data-row-id="${escapeHTML(row.id)}">
+                            <td class="px-4 py-3 align-top">
+                                <div class="flex items-center gap-2">
+                                    <span class="w-2 h-2 rounded-full shrink-0 ${isOnline ? "bg-emerald-400" : "bg-slate-600"}" title="${isOnline ? "Online" : "Offline"}"></span>
+                                    <span class="font-semibold text-white">${safeKey}</span>
+                                    <button
+                                        type="button"
+                                        onclick="handleCopy('${safeKey}', 'License Key')"
+                                        class="px-1.5 py-0.5 rounded bg-white/5 hover:bg-white/10 text-[10px] text-slate-300 transition"
+                                    >
+                                        Copy
+                                    </button>
+                                </div>
+                            </td>
+                            <td class="px-4 py-3 align-top live-countdown-cell" data-license-id="${escapeHTML(row.id)}">
+                                ${getTimeBadgeHTML(row)}
+                                ${row.expires_at && !row.is_lifetime ? `<div class="text-[10px] text-slate-500 mt-1">Exp: ${escapeHTML(formatDateTime(row.expires_at))}</div>` : ""}
+                            </td>
+                            <td class="px-4 py-3 align-top">
+                                ${
+                                    hasHwid
+                                        ? `<button
+                                            type="button"
+                                            onclick="handleCopy('${safeHwid}', 'HWID')"
+                                            title="Klik untuk menyalin HWID"
+                                            class="max-w-[180px] truncate block text-left px-2 py-0.5 rounded bg-cyberBg border border-white/10 text-amber-300 hover:border-cyberCyan/40 text-[11px]"
+                                           >${safeHwid}</button>`
+                                        : `<span class="text-slate-500 text-[11px]">Unbound</span>`
+                                }
+                            </td>
+                            <td class="px-4 py-3 align-top text-slate-300 max-w-[160px] truncate" title="${safeNotes}">
+                                ${safeNotes}
+                            </td>
+                            <td class="px-4 py-3 align-top text-slate-400 text-[11px] whitespace-nowrap">
+                                ${escapeHTML(formatDateTime(row.created_at))}
+                            </td>
+                            <td class="px-4 py-3 align-top text-right whitespace-nowrap">
+                                <div class="inline-flex items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        onclick="handleResetHwid('${escapeHTML(row.id)}', '${safeKey}')"
+                                        ${!hasHwid ? "disabled" : ""}
+                                        class="px-2 py-1 rounded bg-white/5 hover:bg-amber-500/15 border border-white/10 hover:border-amber-500/30 text-slate-300 hover:text-amber-300 text-[11px] transition disabled:opacity-30 disabled:cursor-not-allowed"
+                                    >
+                                        Reset HWID
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onclick="openExtendModal('${escapeHTML(row.id)}', '${safeKey}')"
+                                        ${row.is_lifetime ? "disabled" : ""}
+                                        class="px-2 py-1 rounded bg-white/5 hover:bg-cyberCyan/15 border border-white/10 hover:border-cyberCyan/30 text-slate-300 hover:text-cyberCyan text-[11px] transition disabled:opacity-30 disabled:cursor-not-allowed"
+                                    >
+                                        Extend
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onclick="openDeleteModal('${escapeHTML(row.id)}', '${safeKey}')"
+                                        class="px-2 py-1 rounded bg-white/5 hover:bg-red-500/15 border border-white/10 hover:border-red-500/30 text-slate-300 hover:text-red-300 text-[11px] transition"
+                                    >
+                                        Delete
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    `;
+                })
+                .join("");
+        }
+
+        function renderOnlineUsersTable() {
+            const onlineRows = allLicenses.filter((row) => isLicenseCurrentlyOnline(row));
+
+            if (onlineRows.length === 0) {
+                onlineTableBody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="px-4 py-10 text-center text-slate-500">
+                            Belum ada client yang sedang online.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            onlineTableBody.innerHTML = onlineRows
+                .map((row) => {
+                    const safeKey = escapeHTML(row.license_key);
+                    const safeHwid = escapeHTML(row.hwid || "Unbound");
+                    const safeIp = escapeHTML(row.ip_address || "N/A");
+
+                    return `
+                        <tr class="hover:bg-white/[0.02] transition-colors">
+                            <td class="px-4 py-3 align-top">
+                                <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-[10px] font-semibold">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                                    LIVE
+                                </span>
+                            </td>
+                            <td class="px-4 py-3 align-top font-semibold text-white">
+                                ${safeKey}
+                            </td>
+                            <td class="px-4 py-3 align-top">
+                                <div class="text-[11px] text-cyberCyan break-all max-w-xs bg-cyberBg px-2 py-1 rounded border border-white/[0.07]">
+                                    ${safeHwid}
+                                </div>
+                            </td>
+                            <td class="px-4 py-3 align-top text-slate-300 text-[11px]">
+                                ${safeIp}
+                            </td>
+                            <td class="px-4 py-3 align-top">
+                                <div class="live-countdown-cell" data-license-id="${escapeHTML(row.id)}">
+                                    ${getTimeBadgeHTML(row)}
+                                </div>
+                                <div class="text-[10px] text-slate-500 mt-1">
+                                    Last seen: ${escapeHTML(formatDateTime(row.last_seen))}
+                                </div>
+                            </td>
+                            <td class="px-4 py-3 align-top text-right">
+                                <button
+                                    type="button"
+                                    onclick="handleForceKickAndReset('${escapeHTML(row.id)}', '${safeKey}')"
+                                    class="px-2.5 py-1 rounded-md bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 text-red-300 text-[11px] font-medium transition"
+                                >
+                                    Force Kick &amp; Reset
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                })
+                .join("");
+        }
+
+        setInterval(() => {
+            if (!allLicenses.length) return;
+            const cells = document.querySelectorAll(".live-countdown-cell");
+            cells.forEach((cell) => {
+                const id = cell.getAttribute("data-license-id");
+                const row = allLicenses.find((item) => item.id === id);
+                if (!row || row.is_lifetime || !row.expires_at) return;
+
+                const firstChild = cell.firstElementChild;
+                if (firstChild) {
+                    const temp = document.createElement("div");
+                    temp.innerHTML = getTimeBadgeHTML(row);
+                    if (temp.firstElementChild) {
+                        firstChild.replaceWith(temp.firstElementChild);
+                    }
+                }
+            });
+        }, 1000);
+
+        createForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            if (!db) {
+                showToast("Supabase belum terhubung.", "error");
+                return;
+            }
+
+            const isLifetime = lifetimeToggle.checked;
+            const durationSec = getDurationSecondsFromInputs();
+
+            if (!isLifetime && durationSec <= 0) {
+                showToast("Durasi harus lebih dari 0 detik jika bukan Lifetime.", "error");
+                return;
+            }
+
+            const rawCustomKey = customKeyInput.value.trim().toUpperCase();
+            const licenseKey = rawCustomKey || generateCryptoLicenseKey("SFQ");
+            const notes = notesInput.value.trim() || null;
+
+            btnCreateKey.disabled = true;
+            btnCreateKey.textContent = "Creating...";
+
+            try {
+                const { data, error } = await db
+                    .from("licenses")
+                    .insert([
+                        {
+                            license_key: licenseKey,
+                            duration_seconds: isLifetime ? 0 : durationSec,
+                            is_lifetime: isLifetime,
+                            notes: notes,
+                            is_online: false
+                        }
+                    ])
+                    .select()
+                    .single();
+
+                if (error) throw new Error(error.message);
+
+                showToast(`License ${data.license_key} berhasil dibuat.`, "success");
+                customKeyInput.value = "";
+                notesInput.value = "";
+                await fetchAllLicenses();
+            } catch (err) {
+                showToast(`Gagal membuat key: ${err.message}`, "error");
+            } finally {
+                btnCreateKey.disabled = false;
+                btnCreateKey.textContent = "Create License Key";
+            }
+        });
+
+        window.handleCopy = async function (text, label) {
+            try {
+                await copyTextToClipboard(text);
+                showToast(`${label} disalin: ${text}`, "info");
+            } catch (_) {
+                showToast("Gagal menyalin ke clipboard.", "error");
+            }
+        };
+
+        window.handleResetHwid = async function (id, keyName) {
+            if (!db) return;
+            const { error } = await db.from("licenses").update({ hwid: null }).eq("id", id);
+            if (error) {
+                showToast(`Gagal reset HWID: ${error.message}`, "error");
+                return;
+            }
+            showToast(`HWID untuk ${keyName} di-reset.`, "success");
+            await fetchAllLicenses();
+        };
+
+        window.handleForceKickAndReset = async function (id, keyName) {
+            if (!db) return;
+            const { error } = await db
+                .from("licenses")
+                .update({ is_online: false, hwid: null })
+                .eq("id", id);
+
+            if (error) {
+                showToast(`Gagal Force Kick: ${error.message}`, "error");
+                return;
+            }
+            showToast(`${keyName} di-kick & HWID di-reset.`, "success");
+            await fetchAllLicenses();
+        };
+
+        window.openExtendModal = function (id, keyName) {
+            extendLicenseId.value = id;
+            extendModalKey.textContent = keyName;
+            document.getElementById("ext-days").value = 1;
+            document.getElementById("ext-hours").value = 0;
+            document.getElementById("ext-minutes").value = 0;
+            document.getElementById("ext-seconds").value = 0;
+            extendModal.classList.remove("hidden");
+            extendModal.classList.add("flex");
+        };
+
+        document.getElementById("cancel-extend-btn").addEventListener("click", () => {
+            extendModal.classList.add("hidden");
+            extendModal.classList.remove("flex");
+        });
+
+        extendTimeForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            if (!db) return;
+
+            const id = extendLicenseId.value;
+            const target = allLicenses.find((item) => item.id === id);
+            if (!target) return;
+
+            const addDays = Math.max(0, parseInt(document.getElementById("ext-days").value, 10) || 0);
+            const addHours = Math.max(0, parseInt(document.getElementById("ext-hours").value, 10) || 0);
+            const addMinutes = Math.max(0, parseInt(document.getElementById("ext-minutes").value, 10) || 0);
+            const addSeconds = Math.max(0, parseInt(document.getElementById("ext-seconds").value, 10) || 0);
+            const addedTotalSeconds = addDays * 86400 + addHours * 3600 + addMinutes * 60 + addSeconds;
+
+            if (addedTotalSeconds <= 0) {
+                showToast("Tambahan waktu minimal 1 detik.", "error");
+                return;
+            }
+
+            const newDurationSeconds = (Number(target.duration_seconds) || 0) + addedTotalSeconds;
+            const updatePayload = { duration_seconds: newDurationSeconds };
+
+            if (target.activated_at && target.expires_at) {
+                const currentExpMs = new Date(target.expires_at).getTime();
+                const baseMs = Math.max(Date.now(), Number.isNaN(currentExpMs) ? Date.now() : currentExpMs);
+                updatePayload.expires_at = new Date(baseMs + addedTotalSeconds * 1000).toISOString();
+            }
+
+            const { error } = await db.from("licenses").update(updatePayload).eq("id", id);
+
+            if (error) {
+                showToast(`Gagal memperpanjang durasi: ${error.message}`, "error");
+                return;
+            }
+
+            extendModal.classList.add("hidden");
+            extendModal.classList.remove("flex");
+            showToast(`Durasi ${target.license_key} ditambah ${formatDurationSeconds(addedTotalSeconds)}.`, "success");
+            await fetchAllLicenses();
+        });
+
+        window.openDeleteModal = function (id, keyName) {
+            deleteLicenseId.value = id;
+            deleteModalKey.textContent = keyName;
+            deleteModal.classList.remove("hidden");
+            deleteModal.classList.add("flex");
+        };
+
+        document.getElementById("cancel-delete-btn").addEventListener("click", () => {
+            deleteModal.classList.add("hidden");
+            deleteModal.classList.remove("flex");
+        });
+
+        document.getElementById("confirm-delete-btn").addEventListener("click", async () => {
+            if (!db) return;
+            const id = deleteLicenseId.value;
+            const { error } = await db.from("licenses").delete().eq("id", id);
+
+            if (error) {
+                showToast(`Gagal menghapus key: ${error.message}`, "error");
+                return;
+            }
+
+            deleteModal.classList.add("hidden");
+            deleteModal.classList.remove("flex");
+            showToast("License key berhasil dihapus.", "success");
+            await fetchAllLicenses();
+        });
+
+        searchInput.addEventListener("input", renderLicensesTable);
+        filterSelect.addEventListener("change", renderLicensesTable);
+        document.getElementById("refresh-db-btn").addEventListener("click", fetchAllLicenses);
+        document.getElementById("refresh-online-btn").addEventListener("click", fetchAllLicenses);
+
+        function subscribeToLicensesRealtime() {
+            if (!db) return;
+            if (realtimeChannel) db.removeChannel(realtimeChannel);
+
+            realtimeChannel = db
+                .channel("licenses-realtime-monitor")
+                .on(
+                    "postgres_changes",
+                    { event: "*", schema: "public", table: "licenses" },
+                    () => {
+                        fetchAllLicenses();
+                    }
+                )
+                .subscribe((status) => {
+                    if (status === "SUBSCRIBED") {
+                        realtimeStatusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Connected`;
+                        realtimeStatusBadge.className = "flex items-center gap-1.5 text-emerald-400";
+                    } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+                        realtimeStatusBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-red-400"></span> Reconnecting`;
+                        realtimeStatusBadge.className = "flex items-center gap-1.5 text-red-400";
+                    }
+                });
+        }
+
+        document.addEventListener("DOMContentLoaded", async () => {
+            updateDurationPreview();
+            const isValid = await verifyAdminSessionLive();
+            if (isValid) {
+                await fetchAllLicenses();
+                subscribeToLicensesRealtime();
+            }
+        });
+    </script>
+</body>
+</html>
